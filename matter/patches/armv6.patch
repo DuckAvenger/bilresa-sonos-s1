@@ -1,0 +1,34 @@
+diff --git a/build/config/compiler/BUILD.gn b/build/config/compiler/BUILD.gn
+index 5156267e..ffd052f4 100644
+--- a/build/config/compiler/BUILD.gn
++++ b/build/config/compiler/BUILD.gn
+@@ -100,7 +100,11 @@ config("abi_default") {
+     if (current_cpu == "arm" || current_cpu == "arm64") {
+       if (current_os == "linux" && is_clang) {
+         if (current_cpu == "arm") {
+-          cflags += [ "--target=armv7-linux-gnueabihf" ]
++          if (arm_arch == "armv6") {
++            cflags += [ "--target=armv6-unknown-linux-gnueabihf" ]
++          } else {
++            cflags += [ "--target=armv7-linux-gnueabihf" ]
++          }
+         } else if (current_cpu == "arm64") {
+           cflags += [ "--target=aarch64-linux-gnu" ]
+         }
+@@ -420,7 +424,8 @@ config("runtime_default") {
+     ldflags += [ "--sysroot=${sysroot}" ]
+ 
+     if (is_clang && current_os == "linux" &&
+-        (current_cpu == "arm" || current_cpu == "arm64")) {
++        (current_cpu == "arm" || current_cpu == "arm64") &&
++        arm_arch != "armv6") {
+       # The sysroot for linux-arm* targets contains an incompatible libunwind that
+       # conflicts with the one from the LLVM toolchain.
+       #
+@@ -773,4 +778,4 @@ config("icf_default") {
+       ldflags = [ "-Wl,--icf=all" ]
+     }
+   }
+-}
++}
+\ No newline at end of file

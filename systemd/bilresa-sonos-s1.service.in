@@ -1,0 +1,20 @@
+[Unit]
+Description=BILRESA Sonos S1 Bridge
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@HOME@
+
+EnvironmentFile=/etc/bilresa-sonos-s1.env
+
+ExecStart=@HOME@/sonos-venv/bin/python -u @HOME@/sonos_bridge.py --sonos-ip ${SONOS_IP} --socket ${BILRESA_SONOS_SOCKET} --double-click-next
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

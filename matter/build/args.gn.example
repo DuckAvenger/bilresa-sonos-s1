@@ -1,0 +1,38 @@
+# Raspberry Pi 1 Model B Rev 2
+# ARMv6 hard-float Matter build
+
+target_cpu = "arm"
+target_os = "linux"
+
+is_clang = true
+
+arm_arch = "armv6"
+arm_fpu = "vfp"
+arm_float_abi = "hard"
+arm_use_thumb = false
+
+# Sysroot configured through environment
+sysroot = getenv("RPI_SYSROOT")
+
+chip_config_network_layer_ble = false
+chip_enable_ble = false
+
+target_cflags_cc = [
+  "-Wno-error=thread-safety-attributes",
+  "-Wno-error=thread-safety-analysis",
+]
+
+target_ldflags = [ "-fuse-ld=lld" ]
+
+system_libdir = "lib/arm-linux-gnueabihf"
+
+target_cflags_cc += [
+  "-isystem",
+  sysroot + "/usr/include/c++/14",
+
+  "-isystem",
+  sysroot + "/usr/include/arm-linux-gnueabihf/c++/14",
+
+  "-isystem",
+  sysroot + "/usr/include/c++/14/backward",
+]

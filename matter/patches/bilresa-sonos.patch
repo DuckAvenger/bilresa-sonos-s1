@@ -1,0 +1,181 @@
+diff --git a/examples/lighting-app/linux/main.cpp b/examples/lighting-app/linux/main.cpp
+index e845ef9c..28cca1cd 100644
+--- a/examples/lighting-app/linux/main.cpp
++++ b/examples/lighting-app/linux/main.cpp
+@@ -32,6 +32,11 @@
+ #include <app/server/Server.h>
+ #include <lib/support/logging/CHIPLogging.h>
+ 
++#include <cstdio>
++#include <cstdlib>
++#include <cstring>
++#include <sys/socket.h>
++#include <sys/un.h>
+ #include <string>
+ 
+ #if defined(CHIP_IMGUI_ENABLED) && CHIP_IMGUI_ENABLED
+@@ -55,10 +60,95 @@ NamedPipeCommands sChipNamedPipeCommands;
+ LightingAppCommandDelegate sLightingAppCommandDelegate;
+ } // namespace
+ 
++
++// BILRESA_SONOS_BRIDGE_BEGIN
++namespace {
++// Socket path supplied through the environment.
++void SendSonosMessage(const char * message)
++{
++    static int fd = socket(AF_UNIX, SOCK_DGRAM | SOCK_NONBLOCK | SOCK_CLOEXEC, 0);
++    if (fd < 0) { return; }
++    sockaddr_un address{};
++    address.sun_family = AF_UNIX;
++    const char * socketPath = std::getenv("BILRESA_SONOS_SOCKET");
++ if (socketPath == nullptr || socketPath[0] == '\0') { return; }
++ if (strlen(socketPath) >= sizeof(address.sun_path)) { return; }
++    strncpy(address.sun_path, socketPath, sizeof(address.sun_path) - 1);
++    // Best effort: do not block the Matter event loop if bridge is unavailable.
++    (void) sendto(fd, message, strlen(message), MSG_DONTWAIT | MSG_NOSIGNAL,
++                  reinterpret_cast<const sockaddr *>(&address), sizeof(address));
++}
++} // namespace
++// BILRESA_SONOS_BRIDGE_END
++
++// BILRESA_SONOS_STEP_V1
++extern "C" void BilresaSonosVolumeStep(int delta)
++{
++    if (delta == 0)
++        return;
++
++    char message[32];
++    snprintf(message, sizeof(message), "LEVEL %+d", delta);
++    SendSonosMessage(message);
++}
++
++
++// BILRESA_SONOS_NEXT_V1
++extern "C" void BilresaSonosNextFromMatter()
++{
++    SendSonosMessage("NEXT 1");
++}
++
++
+ void MatterPostAttributeChangeCallback(const chip::app::ConcreteAttributePath & attributePath, uint8_t type, uint16_t size,
+                                        uint8_t * value)
+ {
+-    if (attributePath.mClusterId == OnOff::Id && attributePath.mAttributeId == OnOff::Attributes::OnOff::Id)
++
++    // BILRESA_SONOS_CALLBACK_BEGIN
++    if (attributePath.mEndpointId == 1 && value != nullptr && size >= 1)
++    {
++        if (attributePath.mClusterId == LevelControl::Id &&
++            attributePath.mAttributeId == LevelControl::Attributes::CurrentLevel::Id &&
++            *value != 255)
++        {
++            static bool haveLevel = false;
++            static int lastLevel = 0;
++            const int level = static_cast<int>(*value);
++if (haveLevel && level != lastLevel)
++{
++    // Ignore observed automatic On/Off level transitions.
++    const bool onOffTransition =
++        (lastLevel == 1 && level == 128) ||
++        (lastLevel == 128 && level == 1);
++
++    if (!onOffTransition)
++    {
++        char message[32];
++        snprintf(message, sizeof(message),
++                 "LEVEL %+d", level - lastLevel);
++        // Volume is now handled by Matter Step commands.
++    }
++}
++            lastLevel = level;
++            haveLevel = true;
++        }
++        else if (attributePath.mClusterId == OnOff::Id &&
++                 attributePath.mAttributeId == OnOff::Attributes::OnOff::Id)
++        {
++            static bool haveOnOff = false;
++            static bool lastOnOff = false;
++            const bool on = (*value != 0);
++            if (haveOnOff && on != lastOnOff)
++            {
++                SendSonosMessage(on ? "ONOFF 1" : "ONOFF 0");
++            }
++            lastOnOff = on;
++            haveOnOff = true;
++        }
++    }
++    // BILRESA_SONOS_CALLBACK_END
++
++if (attributePath.mClusterId == OnOff::Id && attributePath.mAttributeId == OnOff::Attributes::OnOff::Id)
+     {
+         LightingMgr().InitiateAction(*value ? LightingManager::ON_ACTION : LightingManager::OFF_ACTION);
+     }
+diff --git a/src/app/clusters/color-control-server/codegen/color-control-server.cpp b/src/app/clusters/color-control-server/codegen/color-control-server.cpp
+index cf18fa6b..24e15bc3 100644
+--- a/src/app/clusters/color-control-server/codegen/color-control-server.cpp
++++ b/src/app/clusters/color-control-server/codegen/color-control-server.cpp
+@@ -3236,11 +3236,25 @@ bool emberAfColorControlClusterStepColorCallback(app::CommandHandler * commandOb
+ 
+ #ifdef MATTER_DM_PLUGIN_COLOR_CONTROL_SERVER_TEMP
+ 
++
++// BILRESA_SONOS_NEXT_V1
++extern "C" void BilresaSonosNextFromMatter() __attribute__((weak));
++
+ bool emberAfColorControlClusterMoveToColorTemperatureCallback(app::CommandHandler * commandObj,
+                                                               const app::ConcreteCommandPath & commandPath,
+                                                               const Commands::MoveToColorTemperature::DecodableType & commandData)
+ {
+     Status status = ColorControlServer::Instance().moveToColorTempCommand(commandPath.mEndpointId, commandData);
++
++    // BILRESA_SONOS_NEXT_V1
++    if (status == Status::Success && commandPath.mEndpointId == 1)
++    {
++        if (BilresaSonosNextFromMatter != nullptr)
++        {
++            BilresaSonosNextFromMatter();
++        }
++    }
++
+     commandObj->AddStatus(commandPath, status);
+     return true;
+ }
+diff --git a/src/app/clusters/level-control/codegen/level-control.cpp b/src/app/clusters/level-control/codegen/level-control.cpp
+index a09e691d..f41cf9ab 100644
+--- a/src/app/clusters/level-control/codegen/level-control.cpp
++++ b/src/app/clusters/level-control/codegen/level-control.cpp
+@@ -774,6 +774,11 @@ bool emberAfLevelControlClusterMoveWithOnOffCallback(CommandHandler * commandObj
+     return true;
+ }
+ 
++
++// BILRESA_SONOS_STEP_V1
++extern "C" void BilresaSonosVolumeStep(int delta)
++    __attribute__((weak));
++
+ bool emberAfLevelControlClusterStepCallback(CommandHandler * commandObj, const ConcreteCommandPath & commandPath,
+                                             const Commands::Step::DecodableType & commandData)
+ {
+@@ -797,6 +802,21 @@ bool emberAfLevelControlClusterStepCallback(CommandHandler * commandObj, const C
+ 
+     stepHandler(commandObj, commandPath, stepMode, stepSize, transitionTime, Optional<BitMask<OptionsBitmap>>(optionsMask),
+                 Optional<BitMask<OptionsBitmap>>(optionsOverride));
++
++    // BILRESA_SONOS_STEP_V1
++    if (commandPath.mEndpointId == 1 &&
++        BilresaSonosVolumeStep != nullptr)
++    {
++        const int delta =
++            (to_underlying(stepMode) == 0)
++                ? static_cast<int>(stepSize)
++                : (to_underlying(stepMode) == 1)
++                    ? -static_cast<int>(stepSize)
++                    : 0;
++
++        BilresaSonosVolumeStep(delta);
++    }
++
+     return true;
+ }
+ 

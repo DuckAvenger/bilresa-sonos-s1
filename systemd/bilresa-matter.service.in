@@ -1,0 +1,21 @@
+[Unit]
+Description=BILRESA Matter Lighting Bridge
+Wants=network-online.target
+Requires=bilresa-sonos-s1.service
+After=network-online.target bilresa-sonos-s1.service
+
+[Service]
+Type=simple
+User=@USER@
+Group=@GROUP@
+WorkingDirectory=@HOME@
+
+EnvironmentFile=/etc/bilresa-sonos-s1.env
+
+ExecStart=@HOME@/chip-lighting-app-sonos --KVS @HOME@/matter-data/chip_kvs
+
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
