@@ -50,6 +50,31 @@ Exact behavior depends on the BILRESA profile, DIRIGERA mapping and the included
 
 The author's Raspberry Pi uses Raspbian GNU/Linux 13 (trixie), glibc 2.41 and OpenSSL 3.5.10. Other runtime versions may require adjustments.
 
+## Windows Development Environment (WSL2)
+
+This project was developed on Windows using Ubuntu under
+Windows Subsystem for Linux 2 (WSL2).
+
+WSL2 provides the Linux environment required to build
+the Matter application for Raspberry Pi ARMv6.
+
+### Setup guide
+
+[Windows WSL2 Setup Guide](docs/WINDOWS_WSL2_SETUP.md)
+
+The guide explains how to:
+
+- Install WSL2 and Ubuntu on Windows.
+- Install the required development tools.
+- Configure Git and clone the repository.
+- Prepare the environment for ARMv6 cross-compilation.
+- Verify the development environment.
+
+**Note:** Building the Matter application additionally
+requires Clang 21, a Raspberry Pi sysroot, and the
+project-specific Matter patches.
+
+
 ## Repository layout
 
 ```text
