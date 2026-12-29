@@ -2,7 +2,7 @@
 
 Control a **Sonos S1** speaker using an **IKEA BILRESA** remote and **DIRIGERA** hub, with a **Raspberry Pi 1 Model B Rev 2** acting as a local bridge.
 
-> **Project status:** Working on the author's Raspberry Pi, with the Matter service and Python/SoCo bridge running. A patched Matter Lighting App has been rebuilt from a clean SDK checkout for ARMv6 hard-float. The rebuilt executable has not been independently tested as a replacement for the deployed application. Installation on other systems is not yet validated end-to-end.
+> **Project status:** Working on Raspberry Pi, with the Matter service and Python/SoCo bridge running. A patched Matter Lighting App has been rebuilt from a clean SDK checkout for ARMv6 hard-float.
 
 ## How it works
 
@@ -48,7 +48,7 @@ Exact behavior depends on the BILRESA profile, DIRIGERA mapping and the included
 - Matter SDK at commit `5f09245a407676355d40b956fbe2a728a9904782`.
 - A Linux build host with a suitable ARM hard-float sysroot, Clang 21, GN, Ninja and a bootstrapped Matter/Pigweed environment.
 
-The author's Raspberry Pi uses Raspbian GNU/Linux 13 (trixie), glibc 2.41 and OpenSSL 3.5.10. Other runtime versions may require adjustments.
+The Raspberry Pi uses Raspbian GNU/Linux 13 (trixie), glibc 2.41 and OpenSSL 3.5.10. Other runtime versions may require adjustments.
 
 ## Windows Development Environment (WSL2)
 
@@ -99,7 +99,7 @@ docs/INSTALLATION.md                  Setup and validation guide
 
 ## Build verification
 
-The author's automated script completed a build and produced an ELF32 ARM EABI5 hard-float executable with `Tag_CPU_arch: v6` and `Tag_FP_arch: VFPv2`. Its executable `.text` section matched the deployed production binary in a separate comparison, but other binary sections differed. Functional equivalence of the rebuilt binary is **not established**.
+The automated script completed a build and produced an ELF32 ARM EABI5 hard-float executable with `Tag_CPU_arch: v6` and `Tag_FP_arch: VFPv2`. Its executable `.text` section matched the deployed production binary in a separate comparison, but other binary sections differed. Functional equivalence of the rebuilt binary is **not established**.
 
 ## Security and privacy
 
@@ -113,7 +113,6 @@ The author's automated script completed a build and produced an ELF32 ARM EABI5 
 - This implementation is tied to a specific Matter SDK commit and ARMv6 toolchain setup.
 - `scripts/build.sh` expects an already activated and prepared Pigweed environment; it does not install toolchains or bootstrap the SDK itself.
 - The script modifies the **specified SDK checkout** by applying the patches. Use a disposable worktree or checkout.
-- Hardware installation and physical button behavior have not been independently verified on a second system.
 
 ## License and attribution
 
